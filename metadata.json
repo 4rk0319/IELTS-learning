@@ -1,0 +1,6 @@
+{
+  "name": "IELTS Prompt Studio",
+  "description": "IELTS 4技能対策に特化したプロンプトビルダー＆AI模擬試験・多アクセントリスニング学習プラットフォーム",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
