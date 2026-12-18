@@ -20,7 +20,7 @@ import {
 } from './data/samplePresets';
 import templatesJson from './prompts/templates.json';
 import type { BuilderConfig, PromptTemplateEntry, StudyHistoryItem } from './types/ielts';
-import { postJsonApi } from './utils/apiClient';
+import { checkBackendHealth, postJsonApi } from './utils/apiClient';
 import { buildPrompt, type UserInputsState } from './utils/promptEngine';
 
 const DEFAULT_TEMPLATES = templatesJson as Record<string, PromptTemplateEntry>;
@@ -102,6 +102,11 @@ export default function App() {
   const [vocabError, setVocabError] = useState('');
   const [vocabLoading, setVocabLoading] = useState(false);
   const [vocabSaved, setVocabSaved] = useState(false);
+  const [backendAvailable, setBackendAvailable] = useState(true);
+
+  useEffect(() => {
+    checkBackendHealth().then(setBackendAvailable);
+  }, []);
 
   useEffect(() => {
     try {
@@ -265,6 +270,7 @@ export default function App() {
                     : undefined
               }
               isExecuting={config.skill === 'writing' ? writingLoading : vocabLoading}
+              backendAvailable={backendAvailable}
             />
 
             {config.skill === 'writing' && (
@@ -277,6 +283,9 @@ export default function App() {
                 error={writingError}
                 isLoading={writingLoading}
                 saved={writingSaved}
+                backendAvailable={backendAvailable}
+                effectivePrompt={effectivePrompt}
+                onCopyPrompt={handleCopyPrompt}
                 onChangeQuestion={(val) => setInputs((prev) => ({ ...prev, writingQuestion: val }))}
                 onChangeEssay={(val) => setInputs((prev) => ({ ...prev, writingEssay: val }))}
                 onLoadSample={handleLoadWritingSample}
@@ -355,6 +364,9 @@ export default function App() {
                 error={vocabError}
                 isLoading={vocabLoading}
                 saved={vocabSaved}
+                backendAvailable={backendAvailable}
+                effectivePrompt={effectivePrompt}
+                onCopyPrompt={handleCopyPrompt}
                 onChangeUserSentence={(val) =>
                   setInputs((prev) => ({ ...prev, vocabUserSentence: val }))
                 }

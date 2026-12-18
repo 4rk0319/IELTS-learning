@@ -35,6 +35,7 @@ interface PromptPreviewPanelProps {
   onExecuteAi?: () => void;
   isExecuting?: boolean;
   executeLabel?: string;
+  backendAvailable?: boolean;
 }
 
 export function PromptPreviewPanel({
@@ -49,6 +50,7 @@ export function PromptPreviewPanel({
   onExecuteAi,
   isExecuting = false,
   executeLabel = 'このプロンプトをAIで実行',
+  backendAvailable = true,
 }: PromptPreviewPanelProps) {
   const [expanded, setExpanded] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -151,19 +153,21 @@ export function PromptPreviewPanel({
             <span>{copied ? 'コピー済み' : 'コピー'}</span>
           </button>
 
-          <button
-            type="button"
-            aria-expanded={chatOpen}
-            onClick={() => setChatOpen((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-              chatOpen
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>ビルトインAIチャット</span>
-          </button>
+          {backendAvailable && (
+            <button
+              type="button"
+              aria-expanded={chatOpen}
+              onClick={() => setChatOpen((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                chatOpen
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>ビルトインAIチャット</span>
+            </button>
+          )}
 
           <a
             href={chatgptUrl}
@@ -171,10 +175,14 @@ export function PromptPreviewPanel({
             rel="noopener noreferrer"
             onClick={onCopyPrompt}
             title={prefilledInUrl ? 'プロンプトを事前入力してChatGPTを開きます' : '長文のためクリップボードにコピーしてChatGPTを開きます'}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+              !backendAvailable
+                ? 'bg-blue-900 text-white border-blue-900 hover:bg-blue-800'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
           >
             <span>{prefilledInUrl ? 'ChatGPTへ自動入力' : 'コピーしてChatGPTへ'}</span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+            <ExternalLink className={`w-3.5 h-3.5 ${!backendAvailable ? 'text-blue-200' : 'text-slate-400'}`} aria-hidden="true" />
           </a>
 
           <a
@@ -189,7 +197,7 @@ export function PromptPreviewPanel({
             <ExternalLink className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
           </a>
 
-          {onExecuteAi && (
+          {backendAvailable && onExecuteAi && (
             <button
               type="button"
               disabled={isExecuting}

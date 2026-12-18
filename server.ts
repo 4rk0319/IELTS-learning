@@ -14,6 +14,34 @@ const PORT = 3000;
 
 app.use(express.json({ limit: '15mb' }));
 
+// Allow GitHub Pages or configured external frontend origins to call /api/* when hosted as split backend
+app.use('/api', (req, res, next) => {
+  const origin = req.headers.origin;
+  const configuredOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  const isAllowedOrigin =
+    Boolean(origin) &&
+    (configuredOrigins.includes(origin!) ||
+      /^https:\/\/[a-z0-9-]+\.github\.io$/i.test(origin!) ||
+      /^http:\/\/localhost:\d+$/.test(origin!));
+
+  if (isAllowedOrigin && origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,

@@ -1,7 +1,7 @@
-import { AlertTriangle, CheckCircle2, FileText, Play, RotateCcw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, FileText, Play, RotateCcw } from 'lucide-react';
 import { SAMPLE_WRITING_PROMPTS, WRITING_TOPIC_PRESETS } from '../data/samplePresets';
 import type { BuilderConfig } from '../types/ielts';
-import type { WordCountEvaluation } from '../utils/promptEngine';
+import { buildExternalAiUrls, type WordCountEvaluation } from '../utils/promptEngine';
 import { MarkdownOutput } from './MarkdownOutput';
 
 interface WritingWorkspaceProps {
@@ -13,6 +13,9 @@ interface WritingWorkspaceProps {
   error: string;
   isLoading: boolean;
   saved: boolean;
+  backendAvailable?: boolean;
+  effectivePrompt?: string;
+  onCopyPrompt?: () => void;
   onChangeQuestion: (val: string) => void;
   onChangeEssay: (val: string) => void;
   onLoadSample: (sampleId: string) => void;
@@ -29,6 +32,9 @@ export function WritingWorkspace({
   error,
   isLoading,
   saved,
+  backendAvailable = true,
+  effectivePrompt = '',
+  onCopyPrompt,
   onChangeQuestion,
   onChangeEssay,
   onLoadSample,
@@ -36,6 +42,7 @@ export function WritingWorkspace({
   onSaveHistory,
 }: WritingWorkspaceProps) {
   const showEssayInput = config.writingMode === 'evaluate';
+  const { chatgptUrl, claudeUrl } = buildExternalAiUrls(effectivePrompt);
 
   const matchingPresets = WRITING_TOPIC_PRESETS.filter((preset) =>
     config.writingTask === 'task2'
@@ -182,20 +189,45 @@ export function WritingWorkspace({
           </div>
         )}
 
-        <div className="pt-2 flex items-center justify-between gap-4">
+        <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
           <span className="text-xs text-slate-500">
             推奨語数目安: {wordEval.recommended}
           </span>
 
-          <button
-            type="button"
-            disabled={isLoading || !question.trim() || (showEssayInput && !essay.trim())}
-            onClick={onExecute}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-900 hover:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
-          >
-            <Play className="w-4 h-4" aria-hidden="true" />
-            <span>{isLoading ? '添削・分析中...' : modeActionLabel}</span>
-          </button>
+          {backendAvailable ? (
+            <button
+              type="button"
+              disabled={isLoading || !question.trim() || (showEssayInput && !essay.trim())}
+              onClick={onExecute}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-900 hover:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
+            >
+              <Play className="w-4 h-4" aria-hidden="true" />
+              <span>{isLoading ? '添削・分析中...' : modeActionLabel}</span>
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={chatgptUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onCopyPrompt}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-900 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <span>コピーしてChatGPTで実行</span>
+                <ExternalLink className="w-3.5 h-3.5 text-blue-200" aria-hidden="true" />
+              </a>
+              <a
+                href={claudeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onCopyPrompt}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <span>コピーしてClaudeで実行</span>
+                <ExternalLink className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+              </a>
+            </div>
+          )}
         </div>
       </div>
 

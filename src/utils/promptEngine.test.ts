@@ -9,7 +9,7 @@ import {
   VOCAB_TOPIC_PRESETS,
   WRITING_TOPIC_PRESETS,
 } from '../data/samplePresets';
-import { parseApiResponse } from './apiClient';
+import { parseApiResponse, resolveApiUrl } from './apiClient';
 import {
   buildExternalAiUrls,
   buildPrompt,
@@ -231,5 +231,11 @@ test('parseApiResponse handles static GitHub Pages 404 HTML and valid JSON respo
     assert.match(errRes.error, /GEMINI_API_KEY/);
   }
 });
+
+test('resolveApiUrl joins configured backend base URL cleanly without double slashes', () => {
+  assert.equal(resolveApiUrl('/api/health', ''), '/api/health');
+  assert.equal(resolveApiUrl('api/ai/execute', 'https://ielts-api.example.com/'), 'https://ielts-api.example.com/api/ai/execute');
+});
+
 
 

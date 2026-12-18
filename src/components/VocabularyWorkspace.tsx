@@ -1,6 +1,7 @@
-import { FileText, Play, Sparkles } from 'lucide-react';
+import { ExternalLink, FileText, Play, Sparkles } from 'lucide-react';
 import { VOCAB_TOPIC_PRESETS } from '../data/samplePresets';
 import type { BuilderConfig, VocabularyFocus } from '../types/ielts';
+import { buildExternalAiUrls } from '../utils/promptEngine';
 import { MarkdownOutput } from './MarkdownOutput';
 
 interface VocabularyWorkspaceProps {
@@ -10,6 +11,9 @@ interface VocabularyWorkspaceProps {
   error: string;
   isLoading: boolean;
   saved: boolean;
+  backendAvailable?: boolean;
+  effectivePrompt?: string;
+  onCopyPrompt?: () => void;
   onChangeUserSentence: (val: string) => void;
   onSelectTopic: (topic: string) => void;
   onExecute: () => void;
@@ -30,6 +34,9 @@ export function VocabularyWorkspace({
   error,
   isLoading,
   saved,
+  backendAvailable = true,
+  effectivePrompt = '',
+  onCopyPrompt,
   onChangeUserSentence,
   onSelectTopic,
   onExecute,
@@ -37,6 +44,7 @@ export function VocabularyWorkspace({
 }: VocabularyWorkspaceProps) {
   const focusPresets = VOCAB_TOPIC_PRESETS[config.vocabFocus];
   const matchedPreset = focusPresets.find((p) => p.topic === config.vocabTopic) ?? focusPresets[0];
+  const { chatgptUrl, claudeUrl } = buildExternalAiUrls(effectivePrompt);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -111,15 +119,40 @@ export function VocabularyWorkspace({
           />
         </div>
 
-        <button
-          type="button"
-          disabled={isLoading}
-          onClick={onExecute}
-          className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-900 hover:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors"
-        >
-          <Play className="w-4 h-4" aria-hidden="true" />
-          <span>{isLoading ? '教材を生成中...' : `Band ${config.targetBand} 表現トレーニングを生成`}</span>
-        </button>
+        {backendAvailable ? (
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={onExecute}
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-900 hover:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors"
+          >
+            <Play className="w-4 h-4" aria-hidden="true" />
+            <span>{isLoading ? '教材を生成中...' : `Band ${config.targetBand} 表現トレーニングを生成`}</span>
+          </button>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <a
+              href={chatgptUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={onCopyPrompt}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium text-white bg-blue-900 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap"
+            >
+              <span>コピーしてChatGPTで生成</span>
+              <ExternalLink className="w-3.5 h-3.5 text-blue-200" aria-hidden="true" />
+            </a>
+            <a
+              href={claudeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={onCopyPrompt}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
+            >
+              <span>コピーしてClaudeで生成</span>
+              <ExternalLink className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+            </a>
+          </div>
+        )}
       </div>
 
       <div className="lg:col-span-7 space-y-4">

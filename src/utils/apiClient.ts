@@ -3,7 +3,19 @@ export type ApiCallResult<T> =
   | { ok: false; isStaticHost: boolean; error: string };
 
 const STATIC_HOST_FALLBACK_MESSAGE =
-  'この静的公開環境（GitHub Pages 等）ではバックエンドAIサーバーが動作していないため、サーバーAI実行は利用できません。上部の「コピー」「ChatGPTへ自動入力 / コピーしてChatGPTへ」「Claudeへ自動入力 / コピーしてClaudeへ」や、サンプル問題・ブラウザ音声再生をご活用ください。';
+  'この静的公開環境（GitHub Pages 等）にはAI実行用バックエンドが接続されていません。上部の「コピー」「ChatGPTへ自動入力 / コピーしてChatGPTへ」「Claudeへ自動入力 / コピーしてClaudeへ」をご利用いただくか、バックエンドサーバーのURLを VITE_API_BASE_URL に設定してください。';
+
+export function resolveApiUrl(path: string, configuredBaseUrl?: string): string {
+  const envBase =
+    configuredBaseUrl !== undefined
+      ? configuredBaseUrl
+      : (typeof import.meta !== 'undefined' &&
+          (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL) ||
+        '';
+  const normalizedBase = envBase.trim().replace(/\/+$/, '');
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return normalizedBase ? `${normalizedBase}${normalizedPath}` : normalizedPath;
+}
 
 export async function parseApiResponse<T>(res: Response, fallbackError: string): Promise<ApiCallResult<T>> {
   const contentType = res.headers.get('content-type') || '';
@@ -43,13 +55,23 @@ export async function parseApiResponse<T>(res: Response, fallbackError: string):
   }
 }
 
+export async function checkBackendHealth(): Promise<boolean> {
+  try {
+    const res = await fetch(resolveApiUrl('/api/health'), { method: 'GET' });
+    const parsed = await parseApiResponse<{ ok?: boolean }>(res, '');
+    return parsed.ok && parsed.data.ok === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function postJsonApi<T>(
   url: string,
   body: unknown,
   fallbackError = 'サーバーとの通信に失敗しました。'
 ): Promise<ApiCallResult<T>> {
   try {
-    const res = await fetch(url, {
+    const res = await fetch(resolveApiUrl(url), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
