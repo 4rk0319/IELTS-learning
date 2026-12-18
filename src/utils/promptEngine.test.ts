@@ -9,6 +9,7 @@ import {
   VOCAB_TOPIC_PRESETS,
   WRITING_TOPIC_PRESETS,
 } from '../data/samplePresets';
+import { parseApiResponse } from './apiClient';
 import {
   buildExternalAiUrls,
   buildPrompt,
@@ -196,4 +197,39 @@ test('part-specific presets cover every Listening/Reading/Speaking/Vocab/Writing
     );
   }
 });
+
+test('parseApiResponse handles static GitHub Pages 404 HTML and valid JSON responses cleanly', async () => {
+  const static404 = new Response('<!doctype html><html><body>404 Not Found</body></html>', {
+    status: 404,
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  });
+  const staticRes = await parseApiResponse<{ output: string }>(static404, 'fallback');
+  assert.equal(staticRes.ok, false);
+  if (!staticRes.ok) {
+    assert.equal(staticRes.isStaticHost, true);
+    assert.match(staticRes.error, /GitHub Pages/);
+  }
+
+  const okJson = new Response(JSON.stringify({ output: 'Band 7.5 feedback' }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
+  const okRes = await parseApiResponse<{ output: string }>(okJson, 'fallback');
+  assert.equal(okRes.ok, true);
+  if (okRes.ok) {
+    assert.equal(okRes.data.output, 'Band 7.5 feedback');
+  }
+
+  const errJson = new Response(JSON.stringify({ error: 'GEMINI_API_KEY が未設定です' }), {
+    status: 503,
+    headers: { 'content-type': 'application/json' },
+  });
+  const errRes = await parseApiResponse<{ output: string }>(errJson, 'fallback');
+  assert.equal(errRes.ok, false);
+  if (!errRes.ok) {
+    assert.equal(errRes.isStaticHost, false);
+    assert.match(errRes.error, /GEMINI_API_KEY/);
+  }
+});
+
 

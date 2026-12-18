@@ -2,6 +2,7 @@ import { BookOpen, CheckCircle2, FileText, RotateCcw, Sparkles, XCircle } from '
 import { useState } from 'react';
 import { SAMPLE_READING_PASSAGE } from '../data/samplePresets';
 import type { BuilderConfig, ReadingPassagePayload } from '../types/ielts';
+import { postJsonApi } from '../utils/apiClient';
 import { gradeObjectiveQuestions, type GradingSummary } from '../utils/promptEngine';
 
 interface ReadingWorkspaceProps {
@@ -19,30 +20,24 @@ export function ReadingWorkspace({ config, onSaveResultSummary }: ReadingWorkspa
   const handleGenerate = async () => {
     setIsLoading(true);
     setError('');
-    try {
-      const res = await fetch('/api/ai/reading', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          track: config.readingTrack,
-          format: config.readingFormat,
-          topic: config.readingTopic,
-          targetBand: config.targetBand,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'パッセージ生成に失敗しました。');
-        return;
-      }
-      setPassage(data as ReadingPassagePayload);
-      setUserAnswers({});
-      setGrading(null);
-    } catch {
-      setError('サーバー通信中にエラーが発生しました。');
-    } finally {
-      setIsLoading(false);
+    const result = await postJsonApi<ReadingPassagePayload>(
+      '/api/ai/reading',
+      {
+        track: config.readingTrack,
+        format: config.readingFormat,
+        topic: config.readingTopic,
+        targetBand: config.targetBand,
+      },
+      'パッセージ生成に失敗しました。'
+    );
+    setIsLoading(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    setPassage(result.data);
+    setUserAnswers({});
+    setGrading(null);
   };
 
   const handleGrade = () => {

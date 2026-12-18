@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { SAMPLE_LISTENING_TEST } from '../data/samplePresets';
 import type { BuilderConfig, ListeningTestPayload } from '../types/ielts';
+import { postJsonApi } from '../utils/apiClient';
 import { gradeObjectiveQuestions, type GradingSummary } from '../utils/promptEngine';
 
 interface ListeningWorkspaceProps {
@@ -114,28 +115,22 @@ export function ListeningWorkspace({ config, onSaveResultSummary }: ListeningWor
   const handleGenerateScript = async () => {
     setIsGeneratingScript(true);
     setScriptError('');
-    try {
-      const res = await fetch('/api/ai/listening-script', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          part: config.listeningPart,
-          accentMix: config.accentMix,
-          topic: config.listeningTopic,
-          targetBand: config.targetBand,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setScriptError(data.error || 'スクリプト生成に失敗しました。');
-        return;
-      }
-      resetAttempt(data as ListeningTestPayload);
-    } catch {
-      setScriptError('サーバー通信に失敗しました。');
-    } finally {
-      setIsGeneratingScript(false);
+    const result = await postJsonApi<ListeningTestPayload>(
+      '/api/ai/listening-script',
+      {
+        part: config.listeningPart,
+        accentMix: config.accentMix,
+        topic: config.listeningTopic,
+        targetBand: config.targetBand,
+      },
+      'スクリプト生成に失敗しました。'
+    );
+    setIsGeneratingScript(false);
+    if (!result.ok) {
+      setScriptError(result.error);
+      return;
     }
+    resetAttempt(result.data);
   };
 
   const handleGenerateAiAudio = async () => {
@@ -143,17 +138,17 @@ export function ListeningWorkspace({ config, onSaveResultSummary }: ListeningWor
     setAudioError('');
     setStage('listen');
     try {
-      const res = await fetch('/api/ai/listening-audio', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ turns: testData.turns }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setAudioError(data.error || '音声合成に失敗しました。');
+      const result = await postJsonApi<{ audioBase64: string; mimeType?: string }>(
+        '/api/ai/listening-audio',
+        { turns: testData.turns },
+        '音声合成に失敗しました。'
+      );
+      if (!result.ok) {
+        setAudioError(result.error);
         return;
       }
 
+      const data = result.data;
       const binary = atob(data.audioBase64);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) {

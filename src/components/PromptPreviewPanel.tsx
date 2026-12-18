@@ -14,6 +14,7 @@ import {
 import { useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { postJsonApi } from '../utils/apiClient';
 import { buildExternalAiUrls } from '../utils/promptEngine';
 
 interface ChatMessage {
@@ -78,33 +79,27 @@ export function PromptPreviewPanel({
     setChatError('');
     setChatLoading(true);
 
-    try {
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: nextMessages.map((m) => ({ role: m.role, text: m.text })),
-          aiStyle: aiModelLabel,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setChatError(data.error || 'ビルトインAIとの通信に失敗しました。');
-        return;
-      }
-      setChatMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          text: data.output || '',
-        },
-      ]);
-    } catch {
-      setChatError('サーバーへの接続に失敗しました。');
-    } finally {
-      setChatLoading(false);
+    const result = await postJsonApi<{ output?: string }>(
+      '/api/ai/chat',
+      {
+        messages: nextMessages.map((m) => ({ role: m.role, text: m.text })),
+        aiStyle: aiModelLabel,
+      },
+      'ビルトインAIとの通信に失敗しました。'
+    );
+    setChatLoading(false);
+    if (!result.ok) {
+      setChatError(result.error);
+      return;
     }
+    setChatMessages((prev) => [
+      ...prev,
+      {
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        text: result.data.output || '',
+      },
+    ]);
   };
 
   return (

@@ -2,6 +2,7 @@ import { Award, FileText, Mic, MicOff, Play, RotateCcw, Send, Volume2 } from 'lu
 import { useEffect, useRef, useState } from 'react';
 import { SPEAKING_TOPIC_PRESETS } from '../data/samplePresets';
 import type { BuilderConfig, SpeakingTurn } from '../types/ielts';
+import { postJsonApi } from '../utils/apiClient';
 import { MarkdownOutput } from './MarkdownOutput';
 
 interface SpeakingWorkspaceProps {
@@ -79,36 +80,30 @@ export function SpeakingWorkspace({
     setIsLoading(true);
     setError('');
     setEvaluation('');
-    try {
-      const res = await fetch('/api/ai/speaking-turn', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          part: config.speakingPart,
-          strictness: config.examinerStrictness,
-          topic: config.speakingTopic,
-          targetBand: config.targetBand,
-          history: [],
-          action: 'next_question',
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || '面接の開始に失敗しました。');
-        return;
-      }
-      setTurns([
-        {
-          role: 'examiner',
-          text: data.output,
-          timestamp: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
-    } catch {
-      setError('サーバーとの通信に失敗しました。');
-    } finally {
-      setIsLoading(false);
+    const result = await postJsonApi<{ output: string }>(
+      '/api/ai/speaking-turn',
+      {
+        part: config.speakingPart,
+        strictness: config.examinerStrictness,
+        topic: config.speakingTopic,
+        targetBand: config.targetBand,
+        history: [],
+        action: 'next_question',
+      },
+      '面接の開始に失敗しました。'
+    );
+    setIsLoading(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    setTurns([
+      {
+        role: 'examiner',
+        text: result.data.output,
+        timestamp: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
   };
 
   const handleSendCandidateTurn = async () => {
@@ -124,37 +119,31 @@ export function SpeakingWorkspace({
     setIsLoading(true);
     setError('');
 
-    try {
-      const res = await fetch('/api/ai/speaking-turn', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          part: config.speakingPart,
-          strictness: config.examinerStrictness,
-          topic: config.speakingTopic,
-          targetBand: config.targetBand,
-          history: nextHistory,
-          action: 'next_question',
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || '試験官の応答生成に失敗しました。');
-        return;
-      }
-      setTurns((prev) => [
-        ...prev,
-        {
-          role: 'examiner',
-          text: data.output,
-          timestamp: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
-    } catch {
-      setError('サーバーとの通信に失敗しました。');
-    } finally {
-      setIsLoading(false);
+    const result = await postJsonApi<{ output: string }>(
+      '/api/ai/speaking-turn',
+      {
+        part: config.speakingPart,
+        strictness: config.examinerStrictness,
+        topic: config.speakingTopic,
+        targetBand: config.targetBand,
+        history: nextHistory,
+        action: 'next_question',
+      },
+      '試験官の応答生成に失敗しました。'
+    );
+    setIsLoading(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    setTurns((prev) => [
+      ...prev,
+      {
+        role: 'examiner',
+        text: result.data.output,
+        timestamp: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
   };
 
   const handleEvaluateInterview = async () => {
@@ -182,30 +171,24 @@ export function SpeakingWorkspace({
 
     setIsEvaluating(true);
     setError('');
-    try {
-      const res = await fetch('/api/ai/speaking-turn', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          part: config.speakingPart,
-          strictness: config.examinerStrictness,
-          topic: config.speakingTopic,
-          targetBand: config.targetBand,
-          history: finalHistory,
-          action: 'evaluate_all',
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || '総合評価の生成に失敗しました。');
-        return;
-      }
-      setEvaluation(data.output);
-    } catch {
-      setError('評価リクエスト中にエラーが発生しました。');
-    } finally {
-      setIsEvaluating(false);
+    const result = await postJsonApi<{ output: string }>(
+      '/api/ai/speaking-turn',
+      {
+        part: config.speakingPart,
+        strictness: config.examinerStrictness,
+        topic: config.speakingTopic,
+        targetBand: config.targetBand,
+        history: finalHistory,
+        action: 'evaluate_all',
+      },
+      '総合評価の生成に失敗しました。'
+    );
+    setIsEvaluating(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    setEvaluation(result.data.output);
   };
 
   const toggleRecording = async () => {
@@ -238,19 +221,18 @@ export function SpeakingWorkspace({
           reader.onloadend = async () => {
             const dataUrl = reader.result as string;
             const base64 = dataUrl.split(',')[1] || '';
-            const res = await fetch('/api/ai/transcribe', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
+            const result = await postJsonApi<{ transcript?: string }>(
+              '/api/ai/transcribe',
+              {
                 audioBase64: base64,
                 mimeType: recorder.mimeType || 'audio/webm',
-              }),
-            });
-            const data = await res.json();
-            if (!res.ok) {
-              setError(data.error || '音声文字起こしに失敗しました。');
-            } else if (data.transcript) {
-              onChangeUserInput(userInput ? `${userInput} ${data.transcript}` : data.transcript);
+              },
+              '音声文字起こしに失敗しました。'
+            );
+            if (!result.ok) {
+              setError(result.error);
+            } else if (result.data.transcript) {
+              onChangeUserInput(userInput ? `${userInput} ${result.data.transcript}` : result.data.transcript);
             }
             setIsTranscribing(false);
           };

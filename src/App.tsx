@@ -20,6 +20,7 @@ import {
 } from './data/samplePresets';
 import templatesJson from './prompts/templates.json';
 import type { BuilderConfig, PromptTemplateEntry, StudyHistoryItem } from './types/ielts';
+import { postJsonApi } from './utils/apiClient';
 import { buildPrompt, type UserInputsState } from './utils/promptEngine';
 
 const DEFAULT_TEMPLATES = templatesJson as Record<string, PromptTemplateEntry>;
@@ -154,46 +155,34 @@ export default function App() {
     setWritingLoading(true);
     setWritingError('');
     setWritingSaved(false);
-    try {
-      const res = await fetch('/api/ai/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: effectivePrompt }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setWritingError(data.error || 'AIの実行中にエラーが発生しました。');
-        return;
-      }
-      setWritingOutput(data.output || '');
-    } catch {
-      setWritingError('サーバーへの接続に失敗しました。');
-    } finally {
-      setWritingLoading(false);
+    const result = await postJsonApi<{ output?: string }>(
+      '/api/ai/execute',
+      { prompt: effectivePrompt },
+      'AIの実行中にエラーが発生しました。'
+    );
+    setWritingLoading(false);
+    if (!result.ok) {
+      setWritingError(result.error);
+      return;
     }
+    setWritingOutput(result.data.output || '');
   };
 
   const handleExecuteVocab = async () => {
     setVocabLoading(true);
     setVocabError('');
     setVocabSaved(false);
-    try {
-      const res = await fetch('/api/ai/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: effectivePrompt }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setVocabError(data.error || '語彙教材の生成に失敗しました。');
-        return;
-      }
-      setVocabOutput(data.output || '');
-    } catch {
-      setVocabError('サーバーへの接続に失敗しました。');
-    } finally {
-      setVocabLoading(false);
+    const result = await postJsonApi<{ output?: string }>(
+      '/api/ai/execute',
+      { prompt: effectivePrompt },
+      '語彙教材の生成に失敗しました。'
+    );
+    setVocabLoading(false);
+    if (!result.ok) {
+      setVocabError(result.error);
+      return;
     }
+    setVocabOutput(result.data.output || '');
   };
 
   const handleSaveTemplate = (id: string, nextTemplateText: string) => {
